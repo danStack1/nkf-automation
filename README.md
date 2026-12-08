@@ -4,6 +4,7 @@ Open `index.html` in a browser (works offline, nothing is uploaded). Paste the m
 
 - `src/app.html` is the page source. `./build.sh` bundles it with `vendor/pdf-lib.min.js` and `assets/nkf-blank-chit.pdf` into the single-file `index.html`.
 - Only Contract rows are kept (clawback and Reimbursement are dropped). The first trip of a date is Arrived, the second is Departed.
+- The driver name is read from column W, so paste from column A through at least column W.
 - Limit for now: 16 dates per chit (4 pages x 4 rows).
 
 ## Website (GitHub Pages)

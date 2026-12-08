@@ -43,7 +43,7 @@ iframe{width:100%;height:760px;border:1px solid #c5ccd6;border-radius:8px;margin
 
 <section>
   <h2>1. Paste the month's rows</h2>
-  <p class="hint">Copy the rows from the spreadsheet (just select the cells and copy) and paste here. Only <b>Contract</b> rows are kept. Clawback, Reimbursement and anything else is dropped.</p>
+  <p class="hint">Select whole rows in the spreadsheet (or from column A through at least column W, where the driver is), copy and paste here. Only <b>Contract</b> rows are kept. Clawback, Reimbursement and anything else is dropped.</p>
   <textarea id="paste" placeholder="Paste rows here..."></textarea>
   <div class="row"><button id="readBtn" class="primary">Read data</button><button id="clearBtn">Clear</button></div>
   <div id="summary"></div>
@@ -111,13 +111,13 @@ let patients=[];
 let cur=null;
 
 // ---- NKF chit layout (PDF points; y measured from top of page) ----
-const L={rowTop0:266,rowH:104,rowsPerPage:4,
+const L={rowTop0:265.6,rowH:104.25,rowsPerPage:4,
   name:{x:106,y:107},dc:{x:116,y:142,maxW:188},month:{x:108,y:158},
   dateCx:104,
   timeX:191,arrY:296,depY:348,           // baseline of "Arrived :" / "Departed :" lines
-  escortX0:236,escortX1:345,             // escort sign column inner bounds
-  escArrY:296,escDepY:348,
+  escortX0:237,escortX1:343,             // escort sign column inner bounds
   remX0:462,remX1:571,remY:282};
+const DRIVER_COL=22; // spreadsheet column W (A=0)
 
 function pad(n){return String(n).padStart(2,"0")}
 function parseDate(s){const m=/(\d{1,2})[-\/ ]([A-Za-z]{3})[a-z]*[-\/ ](\d{4})/.exec(s);if(!m)return null;const mo=MON[m[2].toLowerCase()];if(!mo)return null;return new Date(+m[3],mo-1,+m[1])}
@@ -127,7 +127,7 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;","
 function parsePaste(text){
   const lines=text.split(/\r?\n/).filter(l=>l.trim());
   const kept=[],dropped={},unread=[];
-  let nonNKF=0;
+  let nonNKF=0,noDriver=0;
   lines.forEach((line,i)=>{
     const cells=line.split("\t").map(c=>c.trim());
     const tIdx=cells.findIndex(c=>/^(contract|reimbursement|clawback)\b/i.test(c)||/^(contract|reimbursement|clawback)$/i.test(c));
@@ -140,10 +140,11 @@ function parsePaste(text){
     const patient=/\(([^)]+)\)/.exec(trip)[1].trim();
     const client=cells[tIdx+1]||"";
     if(client&&!/nkf/i.test(client)&&!/nkf/i.test(trip))nonNKF++;
-    const driver=tIdx>0?cells[tIdx-1]:"";
+    const driver=cells[DRIVER_COL]||"";
+    if(cells.length<=DRIVER_COL)noDriver++;
     kept.push({patient,date:parseDate(cells[dIdx]),driver,orig:i});
   });
-  return {kept,dropped,unread,nonNKF};
+  return {kept,dropped,unread,nonNKF,noDriver};
 }
 
 function buildTrips(kept){
@@ -171,6 +172,7 @@ function onRead(){
   const d=Object.entries(res.dropped).map(([k,v])=>v+" "+k).join(", ")||"none";
   h+='<div class="ok">Kept <b>'+res.kept.length+'</b> Contract rows, grouped into <b>'+trips.length+'</b> dates. Dropped: '+esc(d)+'.</div>';
   if(res.nonNKF)h+='<div class="warn">'+res.nonNKF+' row(s) do not look like NKF rows. This page is set up for NKF only.</div>';
+  if(res.noDriver)h+='<div class="warn">'+res.noDriver+' row(s) stop before column W, so they have no driver name. Copy from column A through column W (or select whole rows).</div>';
   h+=unreadHtml(res.unread);
   box.innerHTML=h;
   $("patient").innerHTML=patients.map(p=>'<option>'+esc(p)+'</option>').join("");
@@ -258,15 +260,24 @@ async function makePdf(){
     const arrY=top+30,depY=top+82;
     txt(p,t.arrTime,L.timeX-2,arrY,9);
     txt(p,t.depTime,L.timeX+2,depY,9);
-    // drivers in the escort sign column, centred in each half cell
-    const place=(s,yTop)=>{
-      s=clean(s);if(!s)return;let size=11;const w=L.escortX1-L.escortX0;
-      while(size>6&&font.widthOfTextAtSize(s,size)>w)size-=0.25;
-      const tw=font.widthOfTextAtSize(s,size);
-      p.drawText(s,{x:L.escortX0+(w-tw)/2,y:H-yTop,size,font,color:black});
+    // drivers in the escort sign column: top half of each cell only, bottom half stays empty for the signature
+    const place=(s,cellTop)=>{
+      s=clean(s).trim();if(!s)return;
+      const w=L.escortX1-L.escortX0,fit=(x,z)=>font.widthOfTextAtSize(x,z)<=w;
+      let size=11,lines=[s],ys=[15];
+      while(size>9&&!fit(s,size))size-=0.25;
+      const words=s.split(/\s+/);
+      if(!fit(s,size)&&words.length>1){
+        // long name: two lines, split where the longer line is shortest
+        const wide=a=>Math.max(...a.map(x=>font.widthOfTextAtSize(x,9)));
+        lines=words.slice(1).map((_,j)=>[words.slice(0,j+1).join(" "),words.slice(j+1).join(" ")]).sort((a,b)=>wide(a)-wide(b))[0];
+        size=9.5;ys=[11,22];
+      }
+      while(size>5&&!lines.every(x=>fit(x,size)))size-=0.25;
+      lines.forEach((x,j)=>p.drawText(x,{x:L.escortX0+(w-font.widthOfTextAtSize(x,size))/2,y:H-(cellTop+ys[j]),size,font,color:black}));
     };
-    place(t.arrDriver,top+16);
-    place(t.depDriver,top+68);
+    place(t.arrDriver,top);
+    place(t.depDriver,top+L.rowH/2);
     // remark, wrapped in remarks column of the row
     const rem=clean(t.remark);
     if(rem){
