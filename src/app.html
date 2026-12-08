@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NKF Escort Chit Filler</title>
+<style>
+*{box-sizing:border-box}
+body{font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f4f5f7;color:#1c2330}
+header{background:#d6222a;color:#fff;padding:14px 24px}
+header h1{margin:0;font-size:20px}
+header p{margin:2px 0 0;opacity:.9;font-size:13px}
+main{max-width:1100px;margin:18px auto;padding:0 16px 60px}
+section{background:#fff;border:1px solid #dde1e7;border-radius:10px;padding:16px 18px;margin-bottom:16px}
+h2{margin:0 0 4px;font-size:16px}
+.hint{color:#5b6573;font-size:12.5px;margin:0 0 10px}
+textarea{width:100%;height:120px;font:12px ui-monospace,Menlo,Consolas,monospace;padding:8px;border:1px solid #c5ccd6;border-radius:6px}
+input[type=text]{font:inherit;padding:5px 7px;border:1px solid #c5ccd6;border-radius:6px}
+button{font:inherit;padding:7px 14px;border-radius:6px;border:1px solid #b8c0cc;background:#fff;cursor:pointer}
+button.primary{background:#d6222a;border-color:#d6222a;color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:end;margin:8px 0}
+.row label{display:flex;flex-direction:column;font-size:12px;color:#5b6573;gap:3px}
+.msg{font-size:13px;margin:8px 0}
+.warn{background:#fff6e0;border:1px solid #f0d28a;border-radius:6px;padding:6px 10px;margin:6px 0;font-size:13px}
+.ok{background:#e8f6ec;border:1px solid #b5dfc1;border-radius:6px;padding:6px 10px;margin:6px 0;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border-bottom:1px solid #e6e9ee;padding:4px 5px;text-align:left;vertical-align:middle}
+th{font-size:11.5px;color:#5b6573;font-weight:600;background:#fafbfc;position:sticky;top:0}
+td input[type=text]{width:100%;min-width:60px}
+td.sn{width:34px;color:#5b6573}
+td.chk{width:44px;text-align:center}
+tr.off td{opacity:.45}
+tr.flag td{background:#fffaf0}
+.bulk{background:#f0f4fa;border:1px solid #cfd9ea;border-radius:8px;padding:8px 12px;margin:10px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+iframe{width:100%;height:760px;border:1px solid #c5ccd6;border-radius:8px;margin-top:10px}
+.small{font-size:12px;color:#5b6573}
+</style>
+</head>
+<body>
+<header><h1>NKF Escort Chit Filler</h1><p>Paste the month's data, choose the rows, set times, download the filled chit. Everything stays in your browser.</p></header>
+<main>
+
+<section>
+  <h2>1. Paste the month's rows</h2>
+  <p class="hint">Copy the rows from the spreadsheet (just select the cells and copy) and paste here. Only <b>Contract</b> rows are kept. Clawback, Reimbursement and anything else is dropped.</p>
+  <textarea id="paste" placeholder="Paste rows here..."></textarea>
+  <div class="row"><button id="readBtn" class="primary">Read data</button><button id="clearBtn">Clear</button></div>
+  <div id="summary"></div>
+</section>
+
+<section id="setupSec" hidden>
+  <h2>2. Chit header</h2>
+  <div class="row">
+    <label>Patient <select id="patient"></select></label>
+    <label>Month <input type="text" id="month" size="14"></label>
+    <label style="flex:1;min-width:300px">DC / Shift (dialysis centre address, saved for this patient)<input type="text" id="dc"></label>
+  </div>
+</section>
+
+<section id="tripsSec" hidden>
+  <h2>3. Choose rows, times, drivers and remarks</h2>
+  <p class="hint">Each date is one chit row. The first trip of the date is <b>Arrived</b> (home to centre), the second is <b>Departed</b>. Untick "On chit" to leave a date out. Use "Edit" boxes to change times on several dates at once, or type directly in any cell.</p>
+  <div class="bulk">
+    <label class="small">Arrived time<br><input type="text" id="bulkArr" size="9" placeholder="6:45am"></label>
+    <label class="small">Departed time<br><input type="text" id="bulkDep" size="9" placeholder="11:30am"></label>
+    <button id="bulkApply">Apply to Edit-ticked rows</button>
+    <button id="selAllEdit">Tick all Edit</button><button id="selNoneEdit">Untick all Edit</button>
+    <span class="small">Leave a box empty to keep that time unchanged.</span>
+  </div>
+  <div style="overflow:auto"><table id="tbl"><thead><tr>
+    <th>On chit</th><th>Edit</th><th>SN</th><th>Date</th><th>Arrived</th><th>Driver (arr.)</th><th>Departed</th><th>Driver (dep.)</th><th>Remarks</th>
+  </tr></thead><tbody></tbody></table></div>
+  <div id="rowWarn"></div>
+</section>
+
+<section id="outSec" hidden>
+  <h2>4. Chit</h2>
+  <div class="row"><button id="previewBtn">Preview</button><button id="dlBtn" class="primary">Download PDF</button></div>
+  <div id="outMsg"></div>
+  <iframe id="frame" hidden></iframe>
+</section>
+</main>
+
+<script>/*PDFLIB*/</script>
+<script>window.NKF_PDF_B64="/*PDFB64*/";</script>
+<script>
+(function(){
+"use strict";
+const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const $=id=>document.getElementById(id);
+let trips=[]; // {patient,date(Date),dateKey,arrDriver,depDriver,arrTime,depTime,remark,on,edit,warn}
+let patients=[];
+let cur=null;
+
+// ---- NKF chit layout (PDF points; y measured from top of page) ----
+const L={rowTop0:266,rowH:104,rowsPerPage:4,
+  name:{x:106,y:107},dc:{x:116,y:142,maxW:188},month:{x:108,y:158},
+  dateCx:104,
+  timeX:191,arrY:296,depY:348,           // baseline of "Arrived :" / "Departed :" lines
+  escortX0:236,escortX1:345,             // escort sign column inner bounds
+  escArrY:296,escDepY:348,
+  remX0:462,remX1:571,remY:282};
+
+function pad(n){return String(n).padStart(2,"0")}
+function parseDate(s){const m=/(\d{1,2})[-\/ ]([A-Za-z]{3})[a-z]*[-\/ ](\d{4})/.exec(s);if(!m)return null;const mo=MON[m[2].toLowerCase()];if(!mo)return null;return new Date(+m[3],mo-1,+m[1])}
+function fmtDate(d){return pad(d.getDate())+"/"+pad(d.getMonth()+1)+"/"+String(d.getFullYear()).slice(2)}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+
+function parsePaste(text){
+  const lines=text.split(/\r?\n/).filter(l=>l.trim());
+  const kept=[],dropped={},unread=[];
+  let nonNKF=0;
+  lines.forEach((line,i)=>{
+    const cells=line.split("\t").map(c=>c.trim());
+    const tIdx=cells.findIndex(c=>/^(contract|reimbursement|clawback)\b/i.test(c)||/^(contract|reimbursement|clawback)$/i.test(c));
+    const dIdx=cells.findIndex(c=>parseDate(c));
+    const trip=cells.find(c=>/\([^)]+\)/.test(c));
+    if(tIdx<0||dIdx<0){ if(!/date|type|client/i.test(line)||i>0) unread.push({n:i+1,line}); return; }
+    const type=cells[tIdx].toLowerCase().match(/^(contract|reimbursement|clawback)/)[1];
+    if(type!=="contract"){dropped[type]=(dropped[type]||0)+1;return;}
+    if(!trip){unread.push({n:i+1,line,why:"no patient name in brackets"});return;}
+    const patient=/\(([^)]+)\)/.exec(trip)[1].trim();
+    const client=cells[tIdx+1]||"";
+    if(client&&!/nkf/i.test(client)&&!/nkf/i.test(trip))nonNKF++;
+    const driver=tIdx>0?cells[tIdx-1]:"";
+    kept.push({patient,date:parseDate(cells[dIdx]),driver,orig:i});
+  });
+  return {kept,dropped,unread,nonNKF};
+}
+
+function buildTrips(kept){
+  const g=new Map();
+  kept.forEach(r=>{const k=r.patient+"|"+r.date.getTime();if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
+  const out=[];
+  g.forEach(arr=>{
+    arr.sort((a,b)=>a.orig-b.orig);
+    const t={patient:arr[0].patient,date:arr[0].date,arrDriver:arr[0].driver,depDriver:arr[1]?arr[1].driver:"",arrTime:"",depTime:"",remark:"",on:true,edit:false,count:arr.length};
+    out.push(t);
+  });
+  out.sort((a,b)=>a.patient.localeCompare(b.patient)||a.date-b.date);
+  return out;
+}
+
+function onRead(){
+  const res=parsePaste($("paste").value);
+  const box=$("summary");let h="";
+  if(!res.kept.length){
+    box.innerHTML='<div class="warn">No Contract rows found. Check that you copied the cells from the sheet (including the Contract and date columns).</div>'+unreadHtml(res.unread);
+    $("setupSec").hidden=$("tripsSec").hidden=$("outSec").hidden=true;return;
+  }
+  trips=buildTrips(res.kept);
+  patients=[...new Set(trips.map(t=>t.patient))];
+  const d=Object.entries(res.dropped).map(([k,v])=>v+" "+k).join(", ")||"none";
+  h+='<div class="ok">Kept <b>'+res.kept.length+'</b> Contract rows, grouped into <b>'+trips.length+'</b> dates. Dropped: '+esc(d)+'.</div>';
+  if(res.nonNKF)h+='<div class="warn">'+res.nonNKF+' row(s) do not look like NKF rows. This page is set up for NKF only.</div>';
+  h+=unreadHtml(res.unread);
+  box.innerHTML=h;
+  $("patient").innerHTML=patients.map(p=>'<option>'+esc(p)+'</option>').join("");
+  $("setupSec").hidden=$("tripsSec").hidden=$("outSec").hidden=false;
+  selectPatient(patients[0]);
+}
+function unreadHtml(u){if(!u.length)return"";return '<div class="warn">Could not read '+u.length+' line(s): '+u.slice(0,5).map(x=>'line '+x.n+(x.why?' ('+x.why+')':'')).join(", ")+(u.length>5?" ...":"")+'</div>'}
+
+function dcKey(p){return "nkfchit.dc."+p.toLowerCase()}
+function selectPatient(p){
+  cur=p;$("patient").value=p;
+  const mine=trips.filter(t=>t.patient===p);
+  const m=mine[0].date;$("month").value=MONTHS[m.getMonth()];
+  try{$("dc").value=localStorage.getItem(dcKey(p))||""}catch(e){$("dc").value=""}
+  render();
+}
+function render(){
+  const tb=$("tbl").tBodies[0];tb.innerHTML="";
+  const mine=trips.filter(t=>t.patient===cur);
+  let sn=0;
+  mine.forEach((t,i)=>{
+    const tr=document.createElement("tr");
+    if(t.count!==2)tr.className="flag";
+    if(!t.on)tr.className+=" off";
+    tr.innerHTML='<td class="chk"><input type="checkbox" data-f="on"'+(t.on?" checked":"")+'></td>'+
+     '<td class="chk"><input type="checkbox" data-f="edit"'+(t.edit?" checked":"")+'></td>'+
+     '<td class="sn"></td><td>'+fmtDate(t.date)+'</td>'+
+     ['arrTime','arrDriver','depTime','depDriver','remark'].map(f=>'<td><input type="text" data-f="'+f+'" value="'+esc(t[f])+'"></td>').join("");
+    tr.querySelectorAll("input").forEach(inp=>inp.addEventListener("input",()=>{
+      const f=inp.dataset.f;t[f]=inp.type==="checkbox"?inp.checked:inp.value;
+      if(f==="on"){tr.classList.toggle("off",!t.on);renumber()}
+    }));
+    tb.appendChild(tr);
+  });
+  renumber();
+  const odd=mine.filter(t=>t.count!==2).length;
+  $("rowWarn").innerHTML=odd?'<div class="warn">'+odd+' highlighted date(s) do not have exactly 2 trips. Check them: with 1 trip only Arrived is filled, with more than 2 only the first two are used.</div>':"";
+  const n=mine.filter(t=>t.on).length;
+  if(n>16)$("outMsg").innerHTML='<div class="warn">'+n+' dates are ticked but the chit holds 16. Only the first 16 will be printed for now.</div>';else $("outMsg").innerHTML="";
+}
+function renumber(){
+  let sn=0;
+  [...$("tbl").tBodies[0].rows].forEach(tr=>{tr.cells[2].textContent=tr.classList.contains("off")?"":++sn});
+  const n=trips.filter(t=>t.patient===cur&&t.on).length;
+  $("outMsg").innerHTML=n>16?'<div class="warn">'+n+' dates are ticked but the chit holds 16. Only the first 16 will be printed for now.</div>':"";
+}
+
+function bulk(){
+  const a=$("bulkArr").value.trim(),d=$("bulkDep").value.trim();
+  trips.filter(t=>t.patient===cur&&t.edit).forEach(t=>{if(a)t.arrTime=a;if(d)t.depTime=d});
+  render();
+}
+function setEdit(v){trips.filter(t=>t.patient===cur).forEach(t=>t.edit=v);render()}
+
+// ---- PDF ----
+function b64ToBytes(b){const s=atob(b),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a}
+function clean(s){return String(s||"").replace(/[^\x20-\x7E]/g,"?")}
+async function makePdf(){
+  const {PDFDocument,StandardFonts,rgb}=PDFLib;
+  const doc=await PDFDocument.load(b64ToBytes(window.NKF_PDF_B64));
+  const font=await doc.embedFont(StandardFonts.Helvetica);
+  const rows=trips.filter(t=>t.patient===cur&&t.on).slice(0,16);
+  const pages=doc.getPages();
+  const needed=Math.max(1,Math.ceil(rows.length/L.rowsPerPage));
+  for(let i=pages.length-1;i>=needed;i--)doc.removePage(i);
+  const pg=doc.getPages();
+  const H=792,black=rgb(0,0,0);
+  const txt=(p,s,x,yTop,size,maxW)=>{
+    s=clean(s);if(!s)return;
+    if(maxW){while(size>5&&font.widthOfTextAtSize(s,size)>maxW)size-=0.25}
+    p.drawText(s,{x,y:H-yTop,size,font,color:black});
+  };
+  pg.forEach(p=>{
+    txt(p,cur,L.name.x,L.name.y,11);
+    txt(p,$("dc").value,L.dc.x,L.dc.y,10,L.dc.maxW);
+    txt(p,$("month").value,L.month.x,L.month.y,11);
+  });
+  rows.forEach((t,i)=>{
+    const p=pg[Math.floor(i/L.rowsPerPage)],k=i%L.rowsPerPage;
+    const top=L.rowTop0+k*L.rowH;
+    // date, centred vertically in the row
+    const ds=fmtDate(t.date),dw=font.widthOfTextAtSize(ds,11);
+    p.drawText(ds,{x:L.dateCx-dw/2,y:H-(top+L.rowH/2+4),size:11,font,color:black});
+    // time lines, same baseline as the printed "Arrived :" / "Departed :"
+    const arrY=top+30,depY=top+82;
+    txt(p,t.arrTime,L.timeX-2,arrY,9);
+    txt(p,t.depTime,L.timeX+2,depY,9);
+    // drivers in the escort sign column, centred in each half cell
+    const place=(s,yTop)=>{
+      s=clean(s);if(!s)return;let size=11;const w=L.escortX1-L.escortX0;
+      while(size>6&&font.widthOfTextAtSize(s,size)>w)size-=0.25;
+      const tw=font.widthOfTextAtSize(s,size);
+      p.drawText(s,{x:L.escortX0+(w-tw)/2,y:H-yTop,size,font,color:black});
+    };
+    place(t.arrDriver,top+16);
+    place(t.depDriver,top+68);
+    // remark, wrapped in remarks column of the row
+    const rem=clean(t.remark);
+    if(rem){
+      const maxW=L.remX1-L.remX0,words=rem.split(/\s+/);let line="",y=top+16;const size=9;
+      words.forEach(w=>{const tryl=line?line+" "+w:w;if(font.widthOfTextAtSize(tryl,size)>maxW&&line){p.drawText(line,{x:L.remX0,y:H-y,size,font,color:black});y+=11;line=w}else line=tryl});
+      if(line)p.drawText(line,{x:L.remX0,y:H-y,size,font,color:black});
+    }
+  });
+  return await doc.save();
+}
+function fileName(){return "NKF chit - "+cur+" - "+$("month").value+".pdf"}
+async function preview(){
+  try{const bytes=await makePdf();const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+    $("frame").hidden=false;$("frame").src=url}catch(e){$("outMsg").innerHTML='<div class="warn">Could not make the PDF: '+esc(e.message)+'</div>'}
+}
+async function download(){
+  try{const bytes=await makePdf();const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+    const a=document.createElement("a");a.href=url;a.download=fileName();document.body.appendChild(a);a.click();a.remove();
+  }catch(e){$("outMsg").innerHTML='<div class="warn">Could not make the PDF: '+esc(e.message)+'</div>'}
+}
+
+$("readBtn").onclick=onRead;
+$("paste").addEventListener("paste",()=>setTimeout(onRead,50));
+$("clearBtn").onclick=()=>{$("paste").value="";$("summary").innerHTML="";$("setupSec").hidden=$("tripsSec").hidden=$("outSec").hidden=true;trips=[]};
+$("patient").onchange=e=>selectPatient(e.target.value);
+$("dc").addEventListener("input",()=>{try{localStorage.setItem(dcKey(cur),$("dc").value)}catch(e){}});
+$("bulkApply").onclick=bulk;
+$("selAllEdit").onclick=()=>setEdit(true);
+$("selNoneEdit").onclick=()=>setEdit(false);
+$("previewBtn").onclick=preview;
+$("dlBtn").onclick=download;
+window.__nkf={parsePaste,buildTrips,makePdf,get state(){return {trips,cur}},set cur(v){cur=v},set trips(v){trips=v}};
+})();
+</script>
+</body>
+</html>
