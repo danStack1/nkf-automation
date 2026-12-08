@@ -8,6 +8,6 @@ Open `index.html` in a browser (works offline, nothing is uploaded). Paste the m
 
 ## Website (GitHub Pages)
 
-`.github/workflows/pages.yml` rebuilds `index.html` with `./build.sh` and publishes it to GitHub Pages on every push to `main` (or run it by hand from the Actions tab).
+`.github/workflows/pages.yml` rebuilds `index.html` with `./build.sh` and publishes it to GitHub Pages on every push to `main` (and the current default branch `claude/dreamy-babbage-jsr33j`) (or run it by hand from the Actions tab).
 
 One-time setup: in the repo go to **Settings → Pages → Build and deployment → Source** and pick **GitHub Actions**. The site is then at `https://<username>.github.io/nkf-automation/`.
