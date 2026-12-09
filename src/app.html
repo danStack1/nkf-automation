@@ -75,7 +75,7 @@ body{font:14px/1.45 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif
 .panel>h1{margin:0 0 4px;font-size:26px;letter-spacing:-.4px}
 .panel>p.lead{margin:0 0 16px;color:var(--muted)}
 main{max-width:none;margin:0;padding:0}
-section{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px;box-shadow:none}
+section{scroll-margin-top:72px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px;box-shadow:none}
 h2{font-size:15px;margin:0 0 6px}
 .hint,.small,.row label{color:var(--muted)}
 .row label,.bulk label.small{font-size:12.5px;font-weight:500;color:#3d4653}
@@ -439,9 +439,23 @@ $("selAllEdit").onclick=()=>setEdit(true);
 $("selNoneEdit").onclick=()=>setEdit(false);
 $("previewBtn").onclick=preview;
 $("addRow").onclick=addRow;
-document.querySelectorAll(".side a").forEach(a=>a.addEventListener("click",()=>{
-  document.querySelectorAll(".side a").forEach(x=>x.classList.toggle("act",x===a));
-}));
+// highlight the step in the side menu that is currently on screen
+const stepLinks=[...document.querySelectorAll(".side a")];
+function updateSteps(){
+  let cur=stepLinks[0];
+  const atBottom=window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-4;
+  stepLinks.forEach(a=>{
+    const s=document.querySelector(a.getAttribute("href"));
+    if(s&&!s.hidden&&s.getBoundingClientRect().top<=120)cur=a;
+  });
+  if(atBottom){const vis=stepLinks.filter(a=>{const s=document.querySelector(a.getAttribute("href"));return s&&!s.hidden});cur=vis[vis.length-1]||cur}
+  stepLinks.forEach(a=>a.classList.toggle("act",a===cur));
+}
+window.addEventListener("scroll",updateSteps,{passive:true});
+window.addEventListener("resize",updateSteps);
+stepLinks.forEach(a=>a.addEventListener("click",()=>setTimeout(updateSteps,50)));
+new MutationObserver(updateSteps).observe(document.querySelector("main"),{attributes:true,subtree:true,attributeFilter:["hidden"]});
+updateSteps();
 $("stripBr").onclick=()=>{
   stripBr=!stripBr;
   const b=$("stripBr");b.classList.toggle("on",stripBr);
