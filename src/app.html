@@ -106,7 +106,8 @@ tr.alt td.type{color:inherit;font-weight:600}
 .warn{border-radius:8px}
 iframe{border-radius:10px}
 @media(max-width:900px){.side{display:none}.layout{padding:12px}}
-.modes{display:inline-flex;background:#eef1f5;border-radius:10px;padding:4px;gap:4px;margin:2px 0 16px}
+.modes{display:inline-flex;background:#eef1f5;border-radius:10px;padding:4px;gap:4px;margin-left:auto}
+.modes button{padding:6px 18px}
 .modes button{border:0;background:none;padding:7px 18px;border-radius:7px;font-weight:600;color:var(--muted)}
 .modes button.act{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(20,30,50,.15)}
 .soon{border:1px dashed #c8cfd9;border-radius:12px;padding:36px 20px;text-align:center;color:var(--muted)}
@@ -118,7 +119,7 @@ body:not(.daily) #dailyMain{display:none}
 </head>
 <body>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<div class="topbar"><div class="logo">N</div><b>NKF Escort Chit Filler</b><span class="sub">Everything stays in your browser</span></div>
+<div class="topbar"><div class="logo">N</div><b>NKF Escort Chit Filler</b><span class="sub">Everything stays in your browser</span><div class="modes" role="tablist"><button id="modeMonthly" class="act" role="tab">Monthly</button><button id="modeDaily" role="tab">Daily</button></div></div>
 <div class="layout">
 <nav class="side"><div class="cap">Steps</div>
   <a href="#s1" class="act"><i>1</i>Paste data</a>
@@ -128,7 +129,6 @@ body:not(.daily) #dailyMain{display:none}
 </nav>
 <div class="content"><div class="panel">
 <h1>Chit</h1>
-<div class="modes" role="tablist"><button id="modeMonthly" class="act" role="tab">Monthly</button><button id="modeDaily" role="tab">Daily</button></div>
 <p class="lead" id="leadMonthly">Paste the month's data, choose the rows, set times, download the filled chit.</p>
 <div id="dailyMain"><div class="soon"><b>Daily chits are coming soon</b>One chit page per trip date, made from the same paste. Switch back to Monthly to use the current chit.</div></div>
 <main>
