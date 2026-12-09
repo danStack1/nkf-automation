@@ -66,7 +66,8 @@ iframe{width:100%;height:760px;border:1px solid #c5ccd6;border-radius:8px;margin
     <label class="small">Departed time<br><input type="text" id="bulkDep" size="9" placeholder="11:30am"></label>
     <button id="bulkApply">Apply to Edit-ticked rows</button>
     <button id="selAllEdit">Tick all Edit</button><button id="selNoneEdit">Untick all Edit</button>
-    <span class="small">Leave a box empty to keep that time unchanged.</span>
+    <span class="small">Leave a box empty to keep that time unchanged. If no Edit box is ticked, the times go on every date that is on the chit.</span>
+    <div id="bulkMsg" class="small"></div>
   </div>
   <div style="overflow:auto"><table id="tbl"><thead><tr>
     <th>On chit</th><th>Edit</th><th>SN</th><th>Date</th><th>Arrived</th><th>Driver (arr.)</th><th>Departed</th><th>Driver (dep.)</th><th>Remarks</th>
@@ -173,6 +174,8 @@ function selectPatient(p){
   try{$("dc").value=localStorage.getItem(dcKey(p))||""}catch(e){$("dc").value=""}
   render();
 }
+let pvTimer=null;
+function refreshPreview(){if($("frame").hidden)return;clearTimeout(pvTimer);pvTimer=setTimeout(preview,400)}
 function render(){
   const tb=$("tbl").tBodies[0];tb.innerHTML="";
   const mine=trips.filter(t=>t.patient===cur);
@@ -188,10 +191,12 @@ function render(){
     tr.querySelectorAll("input").forEach(inp=>inp.addEventListener("input",()=>{
       const f=inp.dataset.f;t[f]=inp.type==="checkbox"?inp.checked:inp.value;
       if(f==="on"){tr.classList.toggle("off",!t.on);renumber()}
+      refreshPreview();
     }));
     tb.appendChild(tr);
   });
   renumber();
+  refreshPreview();
   const odd=mine.filter(t=>t.count!==2).length;
   $("rowWarn").innerHTML=odd?'<div class="warn">'+odd+' highlighted date(s) do not have exactly 2 trips. Check them: with 1 trip only Arrived is filled, with more than 2 only the first two are used.</div>':"";
   const n=mine.filter(t=>t.on).length;
@@ -206,8 +211,13 @@ function renumber(){
 
 function bulk(){
   const a=$("bulkArr").value.trim(),d=$("bulkDep").value.trim();
-  trips.filter(t=>t.patient===cur&&t.edit).forEach(t=>{if(a)t.arrTime=a;if(d)t.depTime=d});
+  if(!a&&!d){$("bulkMsg").textContent="Type an Arrived or Departed time first.";return}
+  const mine=trips.filter(t=>t.patient===cur);
+  let sel=mine.filter(t=>t.edit),which="Edit-ticked";
+  if(!sel.length){sel=mine.filter(t=>t.on);which="on-chit"}
+  sel.forEach(t=>{if(a)t.arrTime=a;if(d)t.depTime=d});
   render();
+  $("bulkMsg").textContent="Times set on "+sel.length+" "+which+" date(s).";
 }
 function setEdit(v){trips.filter(t=>t.patient===cur).forEach(t=>t.edit=v);render()}
 
@@ -292,6 +302,7 @@ $("bulkApply").onclick=bulk;
 $("selAllEdit").onclick=()=>setEdit(true);
 $("selNoneEdit").onclick=()=>setEdit(false);
 $("previewBtn").onclick=preview;
+["dc","month"].forEach(id=>$(id).addEventListener("input",refreshPreview));
 $("dlBtn").onclick=download;
 window.__nkf={parsePaste,buildTrips,makePdf,get state(){return {trips,cur}},set cur(v){cur=v},set trips(v){trips=v}};
 })();
