@@ -106,6 +106,14 @@ tr.alt td.type{color:inherit;font-weight:600}
 .warn{border-radius:8px}
 iframe{border-radius:10px}
 @media(max-width:900px){.side{display:none}.layout{padding:12px}}
+.modes{display:inline-flex;background:#eef1f5;border-radius:10px;padding:4px;gap:4px;margin:2px 0 16px}
+.modes button{border:0;background:none;padding:7px 18px;border-radius:7px;font-weight:600;color:var(--muted)}
+.modes button.act{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(20,30,50,.15)}
+.soon{border:1px dashed #c8cfd9;border-radius:12px;padding:36px 20px;text-align:center;color:var(--muted)}
+.soon b{display:block;color:var(--text);font-size:16px;margin-bottom:4px}
+body.daily .side{visibility:hidden}
+body.daily main{display:none}
+body:not(.daily) #dailyMain{display:none}
 </style>
 </head>
 <body>
@@ -120,7 +128,9 @@ iframe{border-radius:10px}
 </nav>
 <div class="content"><div class="panel">
 <h1>Chit</h1>
-<p class="lead">Paste the month's data, choose the rows, set times, download the filled chit.</p>
+<div class="modes" role="tablist"><button id="modeMonthly" class="act" role="tab">Monthly</button><button id="modeDaily" role="tab">Daily</button></div>
+<p class="lead" id="leadMonthly">Paste the month's data, choose the rows, set times, download the filled chit.</p>
+<div id="dailyMain"><div class="soon"><b>Daily chits are coming soon</b>One chit page per trip date, made from the same paste. Switch back to Monthly to use the current chit.</div></div>
 <main>
 
 <section id="s1">
@@ -472,6 +482,18 @@ window.addEventListener("resize",updateSteps);
 stepLinks.forEach(a=>a.addEventListener("click",()=>setTimeout(updateSteps,50)));
 new MutationObserver(updateSteps).observe(document.querySelector("main"),{attributes:true,subtree:true,attributeFilter:["hidden"]});
 updateSteps();
+// Monthly / Daily switch (Daily is a placeholder for now); remembered in this browser
+function setMode(m){
+  const daily=m==="daily";
+  document.body.classList.toggle("daily",daily);
+  $("modeMonthly").classList.toggle("act",!daily);$("modeDaily").classList.toggle("act",daily);
+  $("leadMonthly").hidden=daily;
+  try{localStorage.setItem("nkfchit.mode",m)}catch(e){}
+  if(!daily)updateSteps();
+}
+$("modeMonthly").onclick=()=>setMode("monthly");
+$("modeDaily").onclick=()=>setMode("daily");
+try{setMode(localStorage.getItem("nkfchit.mode")||"monthly")}catch(e){setMode("monthly")}
 $("stripBr").onclick=()=>{
   stripBr=!stripBr;
   const b=$("stripBr");b.classList.toggle("on",stripBr);
