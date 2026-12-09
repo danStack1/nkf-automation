@@ -39,6 +39,7 @@ tr.new td{animation:newrow 1.8s ease-out}
 @keyframes newrow{from{background:#cfe8ff}to{background:transparent}}
 td.date input{width:auto;min-width:0}
 td.type select{font:inherit;font-size:12px;padding:3px}
+button.tog.on{background:#d6222a;border-color:#d6222a;color:#fff;font-weight:600}
 button.x{padding:0 6px;margin-left:4px;border:0;background:none;color:#b32;font-size:16px}
 .addbar{margin:10px 0 0;display:flex;gap:10px;align-items:center}
 tr.alt.off td{opacity:.8}
@@ -85,6 +86,7 @@ iframe{width:100%;height:760px;border:1px solid #c5ccd6;border-radius:8px;margin
     <label class="small">Arrived time<br><input type="text" id="bulkArr" size="9" placeholder="6:45am"></label>
     <label class="small">Departed time<br><input type="text" id="bulkDep" size="9" placeholder="11:30am"></label>
     <button id="bulkApply">Apply to Edit-ticked rows</button>
+    <button id="stripBr" class="tog" title="Toggle: leave out anything in brackets from driver names on the chit">Remove ( ) from driver names: OFF</button>
     <button id="selAllEdit">Tick all Edit</button><button id="selNoneEdit">Untick all Edit</button>
     <span class="small">Leave a box empty to keep that time unchanged. If no Edit box is ticked, the times go on every date that is on the chit.</span>
     <div id="bulkMsg" class="small"></div>
@@ -209,6 +211,7 @@ function selectPatient(p){
   try{$("dc").value=localStorage.getItem(dcKey(p))||""}catch(e){$("dc").value=""}
   render();
 }
+let stripBr=false;
 let pvTimer=null;
 function refreshPreview(){if($("frame").hidden)return;clearTimeout(pvTimer);pvTimer=setTimeout(preview,400)}
 function isoDate(d){return d?d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()):""}
@@ -326,7 +329,7 @@ async function makePdf(){
     txt(p,t.depTime,L.timeX+2,depY,9);
     // drivers in the escort sign column: top half of each cell only, bottom half stays empty for the signature
     const place=(s,cellTop)=>{
-      s=clean(s).trim();if(!s)return;
+      s=clean(s);if(stripBr)s=s.replace(/\s*[(][^)]*[)]?/g,"");s=s.trim();if(!s)return;
       const w=L.escortX1-L.escortX0,fit=(x,z)=>font.widthOfTextAtSize(x,z)<=w;
       let size=11,lines=[s],ys=[15];
       while(size>9&&!fit(s,size))size-=0.25;
@@ -373,6 +376,13 @@ $("selAllEdit").onclick=()=>setEdit(true);
 $("selNoneEdit").onclick=()=>setEdit(false);
 $("previewBtn").onclick=preview;
 $("addRow").onclick=addRow;
+$("stripBr").onclick=()=>{
+  stripBr=!stripBr;
+  const b=$("stripBr");b.classList.toggle("on",stripBr);
+  b.textContent="Remove ( ) from driver names: "+(stripBr?"ON":"OFF");
+  toast(stripBr?"Brackets removed":"Brackets kept",stripBr?"Anything in ( ) is left out of driver names on the chit.":"Driver names are printed exactly as typed.");
+  refreshPreview();
+};
 ["dc","month","chitName"].forEach(id=>$(id).addEventListener("input",refreshPreview));
 $("dlBtn").onclick=download;
 window.__nkf={parsePaste,buildTrips,makePdf,get state(){return {trips,cur}},set cur(v){cur=v},set trips(v){trips=v}};
