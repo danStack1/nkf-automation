@@ -33,6 +33,12 @@ td.chk{width:44px;text-align:center}
 tr.off td{opacity:.45}
 tr.flag td{background:#fffaf0}
 tr.alt td{background:#ffe2a8}
+tr.new td{animation:newrow 1.8s ease-out}
+@keyframes newrow{from{background:#cfe8ff}to{background:transparent}}
+td.date input{width:auto;min-width:0}
+td.type select{font:inherit;font-size:12px;padding:3px}
+button.x{padding:0 6px;margin-left:4px;border:0;background:none;color:#b32;font-size:16px}
+.addbar{margin:10px 0 0;display:flex;gap:10px;align-items:center}
 tr.alt.off td{opacity:.8}
 td.type{white-space:nowrap;font-size:12px;text-transform:capitalize}
 tr.alt td.type{font-weight:700;color:#8a4b00}
@@ -84,6 +90,7 @@ iframe{width:100%;height:760px;border:1px solid #c5ccd6;border-radius:8px;margin
   <div style="overflow:auto"><table id="tbl"><thead><tr>
     <th>On chit</th><th>Edit</th><th>SN</th><th>Date</th><th>Type</th><th>Arrived</th><th>Driver (arr.)</th><th>Departed</th><th>Driver (dep.)</th><th>Remarks</th>
   </tr></thead><tbody></tbody></table></div>
+  <div class="addbar"><button id="addRow">+ Add row</button><span class="small">Adds a blank row. Pick its date and it moves into the right place by date.</span></div>
   <div id="rowWarn"></div>
 </section>
 
@@ -118,7 +125,7 @@ const DRIVER_COL=22; // spreadsheet column W (A=0)
 
 function pad(n){return String(n).padStart(2,"0")}
 function parseDate(s){const m=/(\d{1,2})[-\/ ]([A-Za-z]{3})[a-z]*[-\/ ](\d{4})/.exec(s);if(!m)return null;const mo=MON[m[2].toLowerCase()];if(!mo)return null;return new Date(+m[3],mo-1,+m[1])}
-function fmtDate(d){return pad(d.getDate())+"/"+pad(d.getMonth()+1)+"/"+String(d.getFullYear()).slice(2)}
+function fmtDate(d){if(!d)return"";return pad(d.getDate())+"/"+pad(d.getMonth()+1)+"/"+String(d.getFullYear()).slice(2)}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 
 // accepts "contract", "reimburse", "reimbursement", "clawback", "claw back" ...
@@ -152,6 +159,10 @@ function parsePaste(text){
   return {kept,unread,nonNKF,noDriver};
 }
 
+function sortTrips(arr){
+  const dv=x=>x.date?x.date.getTime():Infinity;
+  arr.sort((a,b)=>a.patient.localeCompare(b.patient)||(dv(a)===dv(b)?0:dv(a)<dv(b)?-1:1)||((a.type!=="contract")-(b.type!=="contract"))||((a.orig||0)-(b.orig||0)));
+}
 function buildTrips(kept){
   const g=new Map();
   const out=[];
@@ -163,7 +174,7 @@ function buildTrips(kept){
     const t={patient:arr[0].patient,date:arr[0].date,type:arr[0].type,arrDriver:arr[0].driver,depDriver:arr[1]?arr[1].driver:"",arrTime:"",depTime:"",remark:"",on:arr[0].type==="contract",edit:false,count:arr.length};
     out.push(t);
   });
-  out.sort((a,b)=>a.patient.localeCompare(b.patient)||a.date-b.date||((a.type!=="contract")-(b.type!=="contract"))||((a.orig||0)-(b.orig||0)));
+  sortTrips(out);
   return out;
 }
 
@@ -198,7 +209,17 @@ function selectPatient(p){
 }
 let pvTimer=null;
 function refreshPreview(){if($("frame").hidden)return;clearTimeout(pvTimer);pvTimer=setTimeout(preview,400)}
+function isoDate(d){return d?d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()):""}
+function addRow(){
+  if(!cur)return;
+  const mine=trips.filter(x=>x.patient===cur);
+  trips.push({patient:cur,date:null,type:"contract",arrDriver:"",depDriver:"",arrTime:"",depTime:"",remark:"",on:true,edit:false,count:2,manual:true,orig:1e9+trips.length});
+  sortTrips(trips);render();
+  const inp=[...$("tbl").tBodies[0].querySelectorAll("input[data-f=date]")].pop();
+  if(inp){inp.scrollIntoView({block:"center"});inp.focus()}
+}
 function render(){
+  let newTr=null;
   const tb=$("tbl").tBodies[0];tb.innerHTML="";
   const mine=trips.filter(t=>t.patient===cur);
   let sn=0;
@@ -209,9 +230,24 @@ function render(){
     if(!t.on)tr.className+=" off";
     tr.innerHTML='<td class="chk"><input type="checkbox" data-f="on"'+(t.on?" checked":"")+'></td>'+
      '<td class="chk"><input type="checkbox" data-f="edit"'+(t.edit?" checked":"")+'></td>'+
-     '<td class="sn"></td><td>'+fmtDate(t.date)+'</td><td class="type">'+esc(t.type)+'</td>'+
+     '<td class="sn"></td>'+
+     (t.manual?'<td class="date"><input type="date" data-f="date" value="'+isoDate(t.date)+'"><button class="x" title="Remove this row">&times;</button></td>'
+              :'<td>'+fmtDate(t.date)+'</td>')+
+     (t.manual?'<td class="type"><select data-f="type">'+["contract","reimbursement","clawback"].map(x=>'<option'+(x===t.type?" selected":"")+'>'+x+'</option>').join("")+'</select></td>'
+              :'<td class="type">'+esc(t.type)+'</td>')+
      ['arrTime','arrDriver','depTime','depDriver','remark'].map(f=>'<td><input type="text" data-f="'+f+'" value="'+esc(t[f])+'"></td>').join("");
-    tr.querySelectorAll("input").forEach(inp=>inp.addEventListener("input",()=>{
+    if(t.justAdded){tr.classList.add("new");t.justAdded=false;newTr=tr}
+    if(t.manual){
+      const di=tr.querySelector('input[data-f=date]');
+      di.addEventListener("change",()=>{
+        const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(di.value);
+        t.date=m?new Date(+m[1],+m[2]-1,+m[3]):null;
+        t.justAdded=!!m;sortTrips(trips);render();
+      });
+      tr.querySelector("button.x").onclick=()=>{trips.splice(trips.indexOf(t),1);render()};
+      tr.querySelector("select").addEventListener("change",e=>{t.type=e.target.value;t.on=true;render()});
+    }
+    tr.querySelectorAll("input:not([data-f=date])").forEach(inp=>inp.addEventListener("input",()=>{
       const f=inp.dataset.f;t[f]=inp.type==="checkbox"?inp.checked:inp.value;
       if(f==="on"){tr.classList.toggle("off",!t.on);renumber()}
       refreshPreview();
@@ -219,6 +255,7 @@ function render(){
     tb.appendChild(tr);
   });
   renumber();
+  if(newTr)newTr.scrollIntoView({block:"center",behavior:"smooth"});
   refreshPreview();
   const odd=mine.filter(t=>t.count!==2).length;
   $("rowWarn").innerHTML=odd?'<div class="warn">'+odd+' highlighted date(s) do not have exactly 2 trips. Check them: with 1 trip only Arrived is filled, with more than 2 only the first two are used.</div>':"";
@@ -260,7 +297,7 @@ async function makePdf(){
   const {PDFDocument,StandardFonts,rgb}=PDFLib;
   const doc=await PDFDocument.load(b64ToBytes(window.NKF_PDF_B64));
   const font=await doc.embedFont(StandardFonts.Helvetica);
-  const rows=trips.filter(t=>t.patient===cur&&t.on).slice(0,16);
+  const rows=trips.filter(t=>t.patient===cur&&t.on&&t.date).slice(0,16);
   const pages=doc.getPages();
   const needed=Math.max(1,Math.ceil(rows.length/L.rowsPerPage));
   for(let i=pages.length-1;i>=needed;i--)doc.removePage(i);
@@ -334,6 +371,7 @@ $("bulkApply").onclick=bulk;
 $("selAllEdit").onclick=()=>setEdit(true);
 $("selNoneEdit").onclick=()=>setEdit(false);
 $("previewBtn").onclick=preview;
+$("addRow").onclick=addRow;
 ["dc","month","chitName"].forEach(id=>$(id).addEventListener("input",refreshPreview));
 $("dlBtn").onclick=download;
 window.__nkf={parsePaste,buildTrips,makePdf,get state(){return {trips,cur}},set cur(v){cur=v},set trips(v){trips=v}};
