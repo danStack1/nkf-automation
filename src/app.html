@@ -155,13 +155,12 @@ function parsePaste(text){
 function buildTrips(kept){
   const g=new Map();
   const out=[];
-  // Reimbursement / clawback rows stay as their own rows, off the chit by default
+  // same patient + date + type = one chit row (1st trip Arrived, 2nd Departed); reimbursement/clawback start off the chit
   kept.forEach(r=>{
-    if(r.type!=="contract"){out.push({patient:r.patient,date:r.date,type:r.type,arrDriver:r.driver,depDriver:r.driver,arrTime:"",depTime:"",remark:"",on:false,edit:false,count:1,orig:r.orig});return}
-    const k=r.patient+"|"+r.date.getTime();if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
+    const k=r.patient+"|"+r.date.getTime()+"|"+r.type;if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
   g.forEach(arr=>{
     arr.sort((a,b)=>a.orig-b.orig);
-    const t={patient:arr[0].patient,date:arr[0].date,type:"contract",arrDriver:arr[0].driver,depDriver:arr[1]?arr[1].driver:"",arrTime:"",depTime:"",remark:"",on:true,edit:false,count:arr.length};
+    const t={patient:arr[0].patient,date:arr[0].date,type:arr[0].type,arrDriver:arr[0].driver,depDriver:arr[1]?arr[1].driver:"",arrTime:"",depTime:"",remark:"",on:arr[0].type==="contract",edit:false,count:arr.length};
     out.push(t);
   });
   out.sort((a,b)=>a.patient.localeCompare(b.patient)||a.date-b.date||((a.type!=="contract")-(b.type!=="contract"))||((a.orig||0)-(b.orig||0)));
@@ -177,8 +176,8 @@ function onRead(){
   }
   trips=buildTrips(res.kept);
   patients=[...new Set(trips.map(t=>t.patient))];
-  const nc=res.kept.filter(x=>x.type!=="contract").length;
-  h+='<div class="ok">Read <b>'+res.kept.length+'</b> rows: <b>'+(res.kept.length-nc)+'</b> Contract rows grouped into <b>'+trips.filter(x=>x.type==="contract").length+'</b> dates'+(nc?', plus <b>'+nc+'</b> Reimbursement/Clawback row(s) shown highlighted and left off the chit':'')+'.</div>';
+  const nc=trips.filter(x=>x.type!=="contract").length,ncRows=res.kept.filter(x=>x.type!=="contract").length;
+  h+='<div class="ok">Read <b>'+res.kept.length+'</b> rows into <b>'+trips.length+'</b> dates'+(nc?', including <b>'+nc+'</b> Reimbursement/Clawback date(s) ('+ncRows+' rows) shown highlighted and left off the chit':'')+'.</div>';
   if(res.nonNKF)h+='<div class="warn">'+res.nonNKF+' row(s) do not look like NKF rows. This page is set up for NKF only.</div>';
   if(res.noDriver)h+='<div class="warn">'+res.noDriver+' row(s) stop before column W, so they have no driver name. Copy from column A through column W (or select whole rows).</div>';
   h+=unreadHtml(res.unread);
@@ -206,6 +205,7 @@ function render(){
   mine.forEach((t,i)=>{
     const tr=document.createElement("tr");
     if(t.type!=="contract")tr.className="alt";else if(t.count!==2)tr.className="flag";
+    if(t.type!=="contract"&&t.count!==2)tr.className+=" flag";
     if(!t.on)tr.className+=" off";
     tr.innerHTML='<td class="chk"><input type="checkbox" data-f="on"'+(t.on?" checked":"")+'></td>'+
      '<td class="chk"><input type="checkbox" data-f="edit"'+(t.edit?" checked":"")+'></td>'+
@@ -220,7 +220,7 @@ function render(){
   });
   renumber();
   refreshPreview();
-  const odd=mine.filter(t=>t.type==="contract"&&t.count!==2).length;
+  const odd=mine.filter(t=>t.count!==2).length;
   $("rowWarn").innerHTML=odd?'<div class="warn">'+odd+' highlighted date(s) do not have exactly 2 trips. Check them: with 1 trip only Arrived is filled, with more than 2 only the first two are used.</div>':"";
   const n=mine.filter(t=>t.on).length;
   if(n>16)$("outMsg").innerHTML='<div class="warn">'+n+' dates are ticked but the chit holds 16. Only the first 16 will be printed for now.</div>';else $("outMsg").innerHTML="";
