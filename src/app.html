@@ -157,7 +157,7 @@ function buildTrips(kept){
   const out=[];
   // Reimbursement / clawback rows stay as their own rows, off the chit by default
   kept.forEach(r=>{
-    if(r.type!=="contract"){out.push({patient:r.patient,date:r.date,type:r.type,arrDriver:r.driver,depDriver:"",arrTime:"",depTime:"",remark:"",on:false,edit:false,count:1,orig:r.orig});return}
+    if(r.type!=="contract"){out.push({patient:r.patient,date:r.date,type:r.type,arrDriver:r.driver,depDriver:r.driver,arrTime:"",depTime:"",remark:"",on:false,edit:false,count:1,orig:r.orig});return}
     const k=r.patient+"|"+r.date.getTime();if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
   g.forEach(arr=>{
     arr.sort((a,b)=>a.orig-b.orig);
