@@ -32,18 +32,29 @@ td.sn{width:34px;color:#5b6573}
 td.chk{width:44px;text-align:center}
 tr.off td{opacity:.45}
 tr.flag td{background:#fffaf0}
+tr.alt td{background:#ffe2a8}
+tr.alt.off td{opacity:.8}
+td.type{white-space:nowrap;font-size:12px;text-transform:capitalize}
+tr.alt td.type{font-weight:700;color:#8a4b00}
 .bulk{background:#f0f4fa;border:1px solid #cfd9ea;border-radius:8px;padding:8px 12px;margin:10px 0;display:flex;gap:10px;flex-wrap:wrap;align-items:end}
 iframe{width:100%;height:760px;border:1px solid #c5ccd6;border-radius:8px;margin-top:10px}
 .small{font-size:12px;color:#5b6573}
+.toast{position:fixed;left:20px;bottom:20px;z-index:50;display:flex;gap:10px;align-items:center;max-width:340px;background:#fff;border:1px solid #b5dfc1;border-left:5px solid #2e9e50;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:12px 16px;font-size:14px;opacity:0;transform:translateY(14px);pointer-events:none;transition:opacity .25s,transform .25s}
+.toast.show{opacity:1;transform:none}
+.toast.err{border-color:#f0d28a;border-left-color:#e0a020}
+.toast b{display:block;margin-bottom:1px}
+.toast .ic{font-size:18px;color:#2e9e50}
+.toast.err .ic{color:#e0a020}
 </style>
 </head>
 <body>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 <header><h1>NKF Escort Chit Filler</h1><p>Paste the month's data, choose the rows, set times, download the filled chit. Everything stays in your browser.</p></header>
 <main>
 
 <section>
   <h2>1. Paste the month's rows</h2>
-  <p class="hint">Select whole rows in the spreadsheet (or from column A through at least column W, where the driver is), copy and paste here. Only <b>Contract</b> rows are kept. Clawback, Reimbursement and anything else is dropped.</p>
+  <p class="hint">Select whole rows in the spreadsheet (or from column A through at least column W, where the driver is), copy and paste here. <b>Contract</b> rows are put on the chit automatically. <b>Reimbursement</b> and <b>Clawback</b> rows are also listed (highlighted, and not on the chit) so you can tick them on by hand if the data is wrong.</p>
   <textarea id="paste" placeholder="Paste rows here..."></textarea>
   <div class="row"><button id="readBtn" class="primary">Read data</button><button id="clearBtn">Clear</button></div>
   <div id="summary"></div>
@@ -70,7 +81,7 @@ iframe{width:100%;height:760px;border:1px solid #c5ccd6;border-radius:8px;margin
     <div id="bulkMsg" class="small"></div>
   </div>
   <div style="overflow:auto"><table id="tbl"><thead><tr>
-    <th>On chit</th><th>Edit</th><th>SN</th><th>Date</th><th>Arrived</th><th>Driver (arr.)</th><th>Departed</th><th>Driver (dep.)</th><th>Remarks</th>
+    <th>On chit</th><th>Edit</th><th>SN</th><th>Date</th><th>Type</th><th>Arrived</th><th>Driver (arr.)</th><th>Departed</th><th>Driver (dep.)</th><th>Remarks</th>
   </tr></thead><tbody></tbody></table></div>
   <div id="rowWarn"></div>
 </section>
@@ -111,7 +122,7 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;","
 
 function parsePaste(text){
   const lines=text.split(/\r?\n/).filter(l=>l.trim());
-  const kept=[],dropped={},unread=[];
+  const kept=[],unread=[];
   let nonNKF=0,noDriver=0;
   lines.forEach((line,i)=>{
     const cells=line.split("\t").map(c=>c.trim());
@@ -120,28 +131,30 @@ function parsePaste(text){
     const trip=cells.find(c=>/\([^)]+\)/.test(c));
     if(tIdx<0||dIdx<0){ if(!/date|type|client/i.test(line)||i>0) unread.push({n:i+1,line}); return; }
     const type=cells[tIdx].toLowerCase().match(/^(contract|reimbursement|clawback)/)[1];
-    if(type!=="contract"){dropped[type]=(dropped[type]||0)+1;return;}
     if(!trip){unread.push({n:i+1,line,why:"no patient name in brackets"});return;}
     const patient=/\(([^)]+)\)/.exec(trip)[1].trim();
     const client=cells[tIdx+1]||"";
     if(client&&!/nkf/i.test(client)&&!/nkf/i.test(trip))nonNKF++;
     const driver=cells[DRIVER_COL]||"";
     if(cells.length<=DRIVER_COL)noDriver++;
-    kept.push({patient,date:parseDate(cells[dIdx]),driver,orig:i});
+    kept.push({patient,date:parseDate(cells[dIdx]),driver,orig:i,type});
   });
-  return {kept,dropped,unread,nonNKF,noDriver};
+  return {kept,unread,nonNKF,noDriver};
 }
 
 function buildTrips(kept){
   const g=new Map();
-  kept.forEach(r=>{const k=r.patient+"|"+r.date.getTime();if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
   const out=[];
+  // Reimbursement / clawback rows stay as their own rows, off the chit by default
+  kept.forEach(r=>{
+    if(r.type!=="contract"){out.push({patient:r.patient,date:r.date,type:r.type,arrDriver:r.driver,depDriver:"",arrTime:"",depTime:"",remark:"",on:false,edit:false,count:1,orig:r.orig});return}
+    const k=r.patient+"|"+r.date.getTime();if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
   g.forEach(arr=>{
     arr.sort((a,b)=>a.orig-b.orig);
-    const t={patient:arr[0].patient,date:arr[0].date,arrDriver:arr[0].driver,depDriver:arr[1]?arr[1].driver:"",arrTime:"",depTime:"",remark:"",on:true,edit:false,count:arr.length};
+    const t={patient:arr[0].patient,date:arr[0].date,type:"contract",arrDriver:arr[0].driver,depDriver:arr[1]?arr[1].driver:"",arrTime:"",depTime:"",remark:"",on:true,edit:false,count:arr.length};
     out.push(t);
   });
-  out.sort((a,b)=>a.patient.localeCompare(b.patient)||a.date-b.date);
+  out.sort((a,b)=>a.patient.localeCompare(b.patient)||a.date-b.date||((a.type!=="contract")-(b.type!=="contract"))||((a.orig||0)-(b.orig||0)));
   return out;
 }
 
@@ -154,8 +167,8 @@ function onRead(){
   }
   trips=buildTrips(res.kept);
   patients=[...new Set(trips.map(t=>t.patient))];
-  const d=Object.entries(res.dropped).map(([k,v])=>v+" "+k).join(", ")||"none";
-  h+='<div class="ok">Kept <b>'+res.kept.length+'</b> Contract rows, grouped into <b>'+trips.length+'</b> dates. Dropped: '+esc(d)+'.</div>';
+  const nc=res.kept.filter(x=>x.type!=="contract").length;
+  h+='<div class="ok">Read <b>'+res.kept.length+'</b> rows: <b>'+(res.kept.length-nc)+'</b> Contract rows grouped into <b>'+trips.filter(x=>x.type==="contract").length+'</b> dates'+(nc?', plus <b>'+nc+'</b> Reimbursement/Clawback row(s) shown highlighted and left off the chit':'')+'.</div>';
   if(res.nonNKF)h+='<div class="warn">'+res.nonNKF+' row(s) do not look like NKF rows. This page is set up for NKF only.</div>';
   if(res.noDriver)h+='<div class="warn">'+res.noDriver+' row(s) stop before column W, so they have no driver name. Copy from column A through column W (or select whole rows).</div>';
   h+=unreadHtml(res.unread);
@@ -182,11 +195,11 @@ function render(){
   let sn=0;
   mine.forEach((t,i)=>{
     const tr=document.createElement("tr");
-    if(t.count!==2)tr.className="flag";
+    if(t.type!=="contract")tr.className="alt";else if(t.count!==2)tr.className="flag";
     if(!t.on)tr.className+=" off";
     tr.innerHTML='<td class="chk"><input type="checkbox" data-f="on"'+(t.on?" checked":"")+'></td>'+
      '<td class="chk"><input type="checkbox" data-f="edit"'+(t.edit?" checked":"")+'></td>'+
-     '<td class="sn"></td><td>'+fmtDate(t.date)+'</td>'+
+     '<td class="sn"></td><td>'+fmtDate(t.date)+'</td><td class="type">'+esc(t.type)+'</td>'+
      ['arrTime','arrDriver','depTime','depDriver','remark'].map(f=>'<td><input type="text" data-f="'+f+'" value="'+esc(t[f])+'"></td>').join("");
     tr.querySelectorAll("input").forEach(inp=>inp.addEventListener("input",()=>{
       const f=inp.dataset.f;t[f]=inp.type==="checkbox"?inp.checked:inp.value;
@@ -197,7 +210,7 @@ function render(){
   });
   renumber();
   refreshPreview();
-  const odd=mine.filter(t=>t.count!==2).length;
+  const odd=mine.filter(t=>t.type==="contract"&&t.count!==2).length;
   $("rowWarn").innerHTML=odd?'<div class="warn">'+odd+' highlighted date(s) do not have exactly 2 trips. Check them: with 1 trip only Arrived is filled, with more than 2 only the first two are used.</div>':"";
   const n=mine.filter(t=>t.on).length;
   if(n>16)$("outMsg").innerHTML='<div class="warn">'+n+' dates are ticked but the chit holds 16. Only the first 16 will be printed for now.</div>';else $("outMsg").innerHTML="";
@@ -209,15 +222,24 @@ function renumber(){
   $("outMsg").innerHTML=n>16?'<div class="warn">'+n+' dates are ticked but the chit holds 16. Only the first 16 will be printed for now.</div>':"";
 }
 
+let toastTimer=null;
+function toast(title,msg,isErr){
+  const el=$("toast");
+  el.className="toast show"+(isErr?" err":"");
+  el.innerHTML='<span class="ic">'+(isErr?"!":"&#10003;")+'</span><div><b>'+esc(title)+'</b>'+esc(msg)+'</div>';
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),3500);
+}
 function bulk(){
   const a=$("bulkArr").value.trim(),d=$("bulkDep").value.trim();
-  if(!a&&!d){$("bulkMsg").textContent="Type an Arrived or Departed time first.";return}
+  if(!a&&!d){$("bulkMsg").textContent="Type an Arrived or Departed time first.";toast("Nothing applied","Type an Arrived or Departed time first.",true);return}
   const mine=trips.filter(t=>t.patient===cur);
   let sel=mine.filter(t=>t.edit),which="Edit-ticked";
   if(!sel.length){sel=mine.filter(t=>t.on);which="on-chit"}
   sel.forEach(t=>{if(a)t.arrTime=a;if(d)t.depTime=d});
   render();
-  $("bulkMsg").textContent="Times set on "+sel.length+" "+which+" date(s).";
+  const msg="Times set on "+sel.length+" "+which+" date(s).";
+  $("bulkMsg").textContent=msg;
+  toast("Success",msg);
 }
 function setEdit(v){trips.filter(t=>t.patient===cur).forEach(t=>t.edit=v);render()}
 
