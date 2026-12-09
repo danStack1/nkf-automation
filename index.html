@@ -31,7 +31,9 @@ td input[type=text]{width:100%;min-width:60px}
 td.sn{width:34px;color:#5b6573}
 td.chk{width:44px;text-align:center}
 tr.off td{opacity:.45}
-tr.flag td{background:#fffaf0}
+tr.flag td{border-top:2px solid #d6222a;border-bottom:2px solid #d6222a}
+tr.flag td:first-child{border-left:2px solid #d6222a}
+tr.flag td:last-child{border-right:2px solid #d6222a}
 tr.alt td{background:#ffe2a8}
 tr.new td{animation:newrow 1.8s ease-out}
 @keyframes newrow{from{background:#cfe8ff}to{background:transparent}}
