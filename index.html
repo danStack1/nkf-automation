@@ -54,14 +54,76 @@ iframe{width:100%;height:760px;border:1px solid #c5ccd6;border-radius:8px;margin
 .toast b{display:block;margin-bottom:1px}
 .toast .ic{font-size:18px;color:#2e9e50}
 .toast.err .ic{color:#e0a020}
+
+/* ---- dashboard look ---- */
+:root{--blue:#1a73e8;--blue-soft:#d9eafd;--line:#e3e6eb;--muted:#6b7480;--text:#1c2330}
+body{font:14px/1.45 "Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f1f3f7;color:var(--text)}
+.topbar{position:sticky;top:0;z-index:20;height:56px;background:#fff;box-shadow:0 1px 6px rgba(20,30,50,.12);display:flex;align-items:center;gap:10px;padding:0 22px}
+.topbar .logo{width:30px;height:30px;border-radius:8px;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:800}
+.topbar b{font-size:18px;letter-spacing:-.2px}
+.topbar span.sub{color:var(--muted);font-size:12.5px;margin-left:6px}
+.layout{display:flex;align-items:flex-start;gap:16px;padding:16px 16px 60px 0}
+.side{position:sticky;top:72px;width:210px;flex:none;background:#fff;margin-left:0;border-radius:0 12px 12px 0;padding:14px 10px;box-shadow:0 1px 4px rgba(20,30,50,.06)}
+.side .cap{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);padding:2px 10px 8px}
+.side a{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:8px;color:var(--text);text-decoration:none;font-weight:600;font-size:13.5px;margin-bottom:3px}
+.side a i{font-style:normal;width:22px;height:22px;border-radius:50%;border:1.5px solid #b9c1cc;display:grid;place-items:center;font-size:11px;color:var(--muted)}
+.side a:hover{background:#f3f6fb}
+.side a.act{background:var(--blue-soft);color:var(--blue)}
+.side a.act i{background:var(--blue);border-color:var(--blue);color:#fff}
+.content{flex:1;min-width:0}
+.panel{background:#fff;border-radius:14px;padding:20px 24px;box-shadow:0 1px 4px rgba(20,30,50,.06)}
+.panel>h1{margin:0 0 4px;font-size:26px;letter-spacing:-.4px}
+.panel>p.lead{margin:0 0 16px;color:var(--muted)}
+main{max-width:none;margin:0;padding:0}
+section{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px;box-shadow:none}
+h2{font-size:15px;margin:0 0 6px}
+.hint,.small,.row label{color:var(--muted)}
+.row label,.bulk label.small{font-size:12.5px;font-weight:500;color:#3d4653}
+textarea,input[type=text],input[type=date],select{border:1px solid #d5dae1;border-radius:8px;background:#fff;color:var(--text)}
+input[type=text],input[type=date],select{height:36px;padding:0 10px}
+td input[type=text]{height:32px}
+input::placeholder,textarea::placeholder{color:#aab1bb}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--blue-soft);border-color:var(--blue)}
+button{border-radius:8px;border:1px solid #d0d5dc;color:var(--text);font-weight:500;padding:8px 16px}
+button:hover{background:#f5f7fa}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+button.primary:hover{background:#1565cf}
+button.tog.on{background:var(--blue);border-color:var(--blue)}
+.bulk{background:#f6f8fc;border:1px solid var(--line);border-radius:10px}
+table{border-radius:10px;overflow:hidden}
+th{background:#f6f7f9;color:#2a3340;font-size:12.5px;font-weight:700;padding:10px 8px;border-bottom:1px solid var(--line)}
+td{padding:7px 8px;border-bottom:1px solid #eceef2}
+tr:hover td{background:#fafbfd}
+tr.alt td{background:#fff3d6}
+tr.alt:hover td{background:#ffeec2}
+td.type{font-weight:600}
+td.type .pill{display:inline-block;padding:2px 10px;border-radius:6px;font-size:12px;font-weight:600;border:1px solid}
+.pill.contract{background:#e4f0fd;color:#1a5fb4;border-color:#b9d6f7}
+.pill.reimbursement{background:#fdf0cf;color:#8a5a00;border-color:#f0d48a}
+.pill.clawback{background:#fde3e6;color:#a3182b;border-color:#f4b5bd}
+tr.alt td.type{color:inherit;font-weight:600}
+.ok{background:#e9f7ee;border-color:#bfe3cb}
+.warn{border-radius:8px}
+iframe{border-radius:10px}
+@media(max-width:900px){.side{display:none}.layout{padding:12px}}
 </style>
 </head>
 <body>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<header><h1>NKF Escort Chit Filler</h1><p>Paste the month's data, choose the rows, set times, download the filled chit. Everything stays in your browser.</p></header>
+<div class="topbar"><div class="logo">N</div><b>NKF Escort Chit Filler</b><span class="sub">Everything stays in your browser</span></div>
+<div class="layout">
+<nav class="side"><div class="cap">Steps</div>
+  <a href="#s1" class="act"><i>1</i>Paste data</a>
+  <a href="#setupSec"><i>2</i>Chit header</a>
+  <a href="#tripsSec"><i>3</i>Rows &amp; times</a>
+  <a href="#outSec"><i>4</i>Chit</a>
+</nav>
+<div class="content"><div class="panel">
+<h1>Chit</h1>
+<p class="lead">Paste the month's data, choose the rows, set times, download the filled chit.</p>
 <main>
 
-<section>
+<section id="s1">
   <h2>1. Paste the month's rows</h2>
   <p class="hint">Select whole rows in the spreadsheet (or from column A through at least column W, where the driver is), copy and paste here. <b>Contract</b> rows are put on the chit automatically. <b>Reimbursement</b> and <b>Clawback</b> rows are also listed (highlighted, and not on the chit) so you can tick them on by hand if the data is wrong.</p>
   <textarea id="paste" placeholder="Paste rows here..."></textarea>
@@ -105,6 +167,7 @@ iframe{width:100%;height:760px;border:1px solid #c5ccd6;border-radius:8px;margin
   <iframe id="frame" hidden></iframe>
 </section>
 </main>
+</div></div></div>
 
 <script>!function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t=t||self).PDFLib={})}(this,(function(t){"use strict";
 /*! *****************************************************************************
@@ -254,7 +317,7 @@ function render(){
      (t.manual?'<td class="date"><input type="date" data-f="date" value="'+isoDate(t.date)+'"><button class="x" title="Remove this row">&times;</button></td>'
               :'<td>'+fmtDate(t.date)+'</td>')+
      (t.manual?'<td class="type"><select data-f="type">'+["contract","reimbursement","clawback"].map(x=>'<option'+(x===t.type?" selected":"")+'>'+x+'</option>').join("")+'</select></td>'
-              :'<td class="type">'+esc(t.type)+'</td>')+
+              :'<td class="type"><span class="pill '+esc(t.type)+'">'+esc(t.type)+'</span></td>')+
      ['arrTime','arrDriver','depTime','depDriver','remark'].map(f=>'<td><input type="text" data-f="'+f+'" value="'+esc(t[f])+'"></td>').join("");
     if(t.justAdded){tr.classList.add("new");t.justAdded=false;newTr=tr}
     if(t.manual){
@@ -392,6 +455,9 @@ $("selAllEdit").onclick=()=>setEdit(true);
 $("selNoneEdit").onclick=()=>setEdit(false);
 $("previewBtn").onclick=preview;
 $("addRow").onclick=addRow;
+document.querySelectorAll(".side a").forEach(a=>a.addEventListener("click",()=>{
+  document.querySelectorAll(".side a").forEach(x=>x.classList.toggle("act",x===a));
+}));
 $("stripBr").onclick=()=>{
   stripBr=!stripBr;
   const b=$("stripBr");b.classList.toggle("on",stripBr);
