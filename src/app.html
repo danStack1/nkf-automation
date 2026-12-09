@@ -31,7 +31,9 @@ td input[type=text]{width:100%;min-width:60px}
 td.sn{width:34px;color:#5b6573}
 td.chk{width:44px;text-align:center}
 tr.off td{opacity:.45}
-tr.flag td{background:#fffaf0}
+tr.flag td{border-top:2px solid #d6222a;border-bottom:2px solid #d6222a}
+tr.flag td:first-child{border-left:2px solid #d6222a}
+tr.flag td:last-child{border-right:2px solid #d6222a}
 tr.alt td{background:#ffe2a8}
 tr.new td{animation:newrow 1.8s ease-out}
 @keyframes newrow{from{background:#cfe8ff}to{background:transparent}}
@@ -226,7 +228,6 @@ function render(){
   mine.forEach((t,i)=>{
     const tr=document.createElement("tr");
     if(t.type!=="contract")tr.className="alt";else if(t.count!==2)tr.className="flag";
-    if(t.type!=="contract"&&t.count!==2)tr.className+=" flag";
     if(!t.on)tr.className+=" off";
     tr.innerHTML='<td class="chk"><input type="checkbox" data-f="on"'+(t.on?" checked":"")+'></td>'+
      '<td class="chk"><input type="checkbox" data-f="edit"'+(t.edit?" checked":"")+'></td>'+
@@ -257,8 +258,8 @@ function render(){
   renumber();
   if(newTr)newTr.scrollIntoView({block:"center",behavior:"smooth"});
   refreshPreview();
-  const odd=mine.filter(t=>t.count!==2).length;
-  $("rowWarn").innerHTML=odd?'<div class="warn">'+odd+' highlighted date(s) do not have exactly 2 trips. Check them: with 1 trip only Arrived is filled, with more than 2 only the first two are used.</div>':"";
+  const odd=mine.filter(t=>t.type==="contract"&&t.count!==2).length;
+  $("rowWarn").innerHTML=odd?'<div class="warn">'+odd+' date(s) with a red border do not have exactly 2 trips. Check them: with 1 trip only Arrived is filled, with more than 2 only the first two are used.</div>':"";
   const n=mine.filter(t=>t.on).length;
   if(n>16)$("outMsg").innerHTML='<div class="warn">'+n+' dates are ticked but the chit holds 16. Only the first 16 will be printed for now.</div>';else $("outMsg").innerHTML="";
 }
