@@ -115,6 +115,12 @@ iframe{border-radius:10px}
 body.daily .side{visibility:hidden}
 body.daily main{display:none}
 body:not(.daily) #dailyMain{display:none}
+.tcell{display:flex;gap:4px;align-items:center}
+.tcell input{flex:1;min-width:0}
+button.xbtn{flex:none;width:28px;height:28px;padding:0;border-radius:6px;font-size:13px;line-height:1;color:#8a929c;background:#fff}
+button.xbtn:hover{color:#d6222a;border-color:#d6222a}
+button.xbtn.on{background:#d6222a;border-color:#d6222a;color:#fff}
+tr.xa input[data-f=arrTime],tr.xa input[data-f=arrDriver],tr.xd input[data-f=depTime],tr.xd input[data-f=depDriver]{text-decoration:line-through;color:#b03040;background:#fdecee;border-color:#f2b8c0}
 </style>
 </head>
 <body>
@@ -213,7 +219,8 @@ const L={rowTop0:265.6,rowH:104.25,rowsPerPage:4,
   dateCx:104,
   timeX:191,arrY:296,depY:348,           // baseline of "Arrived :" / "Departed :" lines
   escortX0:237,escortX1:343,             // escort sign column inner bounds
-  remX0:462,remX1:571,remY:282};
+  remX0:462,remX1:571,remY:282,
+  crossX0:140.2,crossX1:575.4};             // left edge of Time column, right edge of Remarks column
 const DRIVER_COL=22; // spreadsheet column W (A=0)
 
 function pad(n){return String(n).padStart(2,"0")}
@@ -328,7 +335,17 @@ function render(){
               :'<td>'+fmtDate(t.date)+'</td>')+
      (t.manual?'<td class="type"><select data-f="type">'+["contract","reimbursement","clawback"].map(x=>'<option'+(x===t.type?" selected":"")+'>'+x+'</option>').join("")+'</select></td>'
               :'<td class="type"><span class="pill '+esc(t.type)+'">'+esc(t.type)+'</span></td>')+
-     ['arrTime','arrDriver','depTime','depDriver','remark'].map(f=>'<td><input type="text" data-f="'+f+'" value="'+esc(t[f])+'"></td>').join("");
+     ['arrTime','arrDriver','depTime','depDriver','remark'].map(f=>{
+       const inp='<input type="text" data-f="'+f+'" value="'+esc(t[f])+'">';
+       if(f==="arrTime"||f==="depTime"){const x=f==="arrTime"?"xArr":"xDep";
+         return '<td><div class="tcell">'+inp+'<button class="xbtn'+(t[x]?' on':'')+'" data-x="'+x+'" title="Cross out '+(x==="xArr"?"Arrived":"Departed")+' on the chit">&#10005;</button></div></td>'}
+       return '<td>'+inp+'</td>'}).join("");
+    if(t.xArr)tr.classList.add("xa");if(t.xDep)tr.classList.add("xd");
+    tr.querySelectorAll("button.xbtn").forEach(b=>b.onclick=()=>{
+      const x=b.dataset.x;t[x]=!t[x];b.classList.toggle("on",t[x]);tr.classList.toggle(x==="xArr"?"xa":"xd",t[x]);
+      toast(t[x]?"Crossed out":"Cross removed",(x==="xArr"?"Arrived":"Departed")+" on "+fmtDate(t.date)+(t[x]?" will be crossed out on the chit.":" will print normally."));
+      refreshPreview();
+    });
     if(t.justAdded){tr.classList.add("new");t.justAdded=false;newTr=tr}
     if(t.manual){
       const di=tr.querySelector('input[data-f=date]');
@@ -414,8 +431,14 @@ async function makePdf(){
     p.drawText(ds,{x:L.dateCx-dw/2,y:H-(top+L.rowH/2+4),size:11,font,color:black});
     // time lines, same baseline as the printed "Arrived :" / "Departed :"
     const arrY=top+30,depY=top+82;
-    txt(p,t.arrTime,L.timeX-2,arrY,9);
-    txt(p,t.depTime,L.timeX+2,depY,9);
+    if(!t.xArr)txt(p,t.arrTime,L.timeX-2,arrY,9);
+    if(!t.xDep)txt(p,t.depTime,L.timeX+2,depY,9);
+    // crossed-out half: a big X from the Time column to the right edge of Remarks, like a hand-drawn cross
+    const cross=(y0,y1)=>{const x0=L.crossX0,x1=L.crossX1;
+      p.drawLine({start:{x:x0,y:H-y0},end:{x:x1,y:H-y1},thickness:0.9,color:black});
+      p.drawLine({start:{x:x0,y:H-y1},end:{x:x1,y:H-y0},thickness:0.9,color:black})};
+    if(t.xArr)cross(top+0.6,top+L.rowH/2-0.6);
+    if(t.xDep)cross(top+L.rowH/2+0.6,top+L.rowH-0.6);
     // drivers in the escort sign column: top half of each cell only, bottom half stays empty for the signature
     const place=(s,cellTop)=>{
       s=clean(s);if(stripBr)s=s.replace(/\s*[(][^)]*[)]?/g,"");s=s.trim();if(!s)return;
@@ -432,8 +455,8 @@ async function makePdf(){
       while(size>5&&!lines.every(x=>fit(x,size)))size-=0.25;
       lines.forEach((x,j)=>p.drawText(x,{x:L.escortX0+(w-font.widthOfTextAtSize(x,size))/2,y:H-(cellTop+ys[j]),size,font,color:black}));
     };
-    place(t.arrDriver,top);
-    place(t.depDriver,top+L.rowH/2);
+    if(!t.xArr)place(t.arrDriver,top);
+    if(!t.xDep)place(t.depDriver,top+L.rowH/2);
     // remark, wrapped in remarks column of the row
     const rem=clean(t.remark);
     if(rem){
