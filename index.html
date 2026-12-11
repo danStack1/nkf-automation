@@ -163,6 +163,7 @@ tr.xa input[data-f=arrTime],tr.xa input[data-f=arrDriver],tr.xd input[data-f=dep
   <div class="bulk">
     <label class="small">Arrived time<br><input type="text" id="bulkArr" size="9" placeholder="6:45am"></label>
     <label class="small">Departed time<br><input type="text" id="bulkDep" size="9" placeholder="11:30am"></label>
+    <span class="small">(times are saved for this patient)</span>
     <button id="bulkApply">Apply to Edit-ticked rows</button>
     <button id="stripBr" class="tog" title="Toggle: leave out anything in brackets from driver names on the chit">Remove ( ) from driver names: OFF</button>
     <button id="selAllEdit">Tick all Edit</button><button id="selNoneEdit">Untick all Edit</button>
@@ -305,8 +306,20 @@ function selectPatient(p){
   const mine=trips.filter(t=>t.patient===p);
   const m=mine[0].date;$("month").value=MONTHS[m.getMonth()];
   try{$("dc").value=localStorage.getItem(dcKey(p))||""}catch(e){$("dc").value=""}
+  // saved Arrived / Departed times for this patient: put them in the time boxes and fill any empty on-chit rows
+  let st={};try{st=JSON.parse(localStorage.getItem(timesKey(p))||"{}")}catch(e){}
+  $("bulkArr").value=st.arr||"";$("bulkDep").value=st.dep||"";
+  let filled=0;
+  if(st.arr||st.dep)mine.filter(t=>t.on).forEach(t=>{
+    let f=false;
+    if(st.arr&&!t.arrTime){t.arrTime=st.arr;f=true}
+    if(st.dep&&!t.depTime){t.depTime=st.dep;f=true}
+    if(f)filled++});
   render();
+  if(filled)toast("Saved times used","Filled "+[st.arr,st.dep].filter(Boolean).join(" / ")+" on "+filled+" date(s) for this patient.");
 }
+function timesKey(p){return "nkfchit.times."+p.toLowerCase()}
+function saveTimes(){if(!cur)return;try{localStorage.setItem(timesKey(cur),JSON.stringify({arr:$("bulkArr").value.trim(),dep:$("bulkDep").value.trim()}))}catch(e){}}
 let stripBr=false;
 let pvTimer=null;
 function refreshPreview(){if($("frame").hidden)return;clearTimeout(pvTimer);pvTimer=setTimeout(preview,400)}
@@ -483,6 +496,7 @@ $("paste").addEventListener("paste",()=>setTimeout(onRead,50));
 $("clearBtn").onclick=()=>{$("paste").value="";$("summary").innerHTML="";$("setupSec").hidden=$("tripsSec").hidden=$("outSec").hidden=true;trips=[]};
 $("patient").onchange=e=>selectPatient(e.target.value);
 $("dc").addEventListener("input",()=>{try{localStorage.setItem(dcKey(cur),$("dc").value)}catch(e){}});
+["bulkArr","bulkDep"].forEach(id=>$(id).addEventListener("input",saveTimes));
 $("bulkApply").onclick=bulk;
 $("selAllEdit").onclick=()=>setEdit(true);
 $("selNoneEdit").onclick=()=>setEdit(false);
